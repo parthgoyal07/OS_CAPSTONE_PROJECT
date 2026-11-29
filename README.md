@@ -1,311 +1,181 @@
-# OS Capstone Simulator: CPU Scheduling + Virtual Memory
+<div align="center">
 
-**Project #19 — Operating Systems Capstone**  
-**Author:** Parth Goyal | B.Tech CSE (Data Science), K.R. Mangalam University  
-**Stack:** Python 3.10+ · Streamlit · pandas · Plotly · pytest
+<img src="docs/screenshots/banner.png" alt="CPU Scheduling & Virtual Memory Simulator" width="820" />
 
----
+<br />
+<br />
 
-## Table of Contents
+An interactive simulator that shows how an operating system schedules processes on the CPU and manages virtual memory pages, one step at a time.
 
-- [Objective](#objective)
-- [Problem & Solution](#problem--solution)
-- [Key Features](#key-features)
-- [Architecture & Folder Structure](#architecture--folder-structure)
-- [Tech Stack](#tech-stack)
-- [Installation & Quick Start](#installation--quick-start)
-- [User Guide (4 Interactive Tabs)](#user-guide-4-interactive-tabs)
-- [Algorithms, Formulas & Tie-Breaking Rules](#algorithms-formulas--tie-breaking-rules)
-- [Golden Examples (Verified Outputs)](#golden-examples-verified-outputs)
-- [Input Validation & Error Handling](#input-validation--error-handling)
-- [Sample Scenarios & CSV Export](#sample-scenarios--csv-export)
-- [Testing & Quality Checks](#testing--quality-checks)
-- [Screenshots](#screenshots)
-- [Known Limitations & Viva Extensions](#known-limitations--viva-extensions)
+<br />
 
----
+![Tests](https://img.shields.io/badge/TESTS-41%20PASSING-22c55e?style=flat-square)
+![Python](https://img.shields.io/badge/PYTHON-3.10%2B-3776ab?style=flat-square)
+![Streamlit](https://img.shields.io/badge/STREAMLIT-1.67-ff4b4b?style=flat-square)
+![Plotly](https://img.shields.io/badge/PLOTLY-7.2-3f4f75?style=flat-square)
+![Pandas](https://img.shields.io/badge/PANDAS-3.1-150458?style=flat-square)
+![Core](https://img.shields.io/badge/CORE-PURE%20PYTHON-0ea5e9?style=flat-square)
 
-## Objective
+<br />
 
-An interactive web application that lets students and evaluators **visualize, compare, and verify** how an operating system schedules processes on the CPU and manages virtual memory pages—combining deterministic simulation engines, Gantt timelines, color-coded frame traces, thrashing sweeps, Belady's anomaly detection, and CSV reporting in one tool.
+[Screenshots](#screenshots) · [What it shows](#what-it-shows) · [Algorithms](#algorithms) · [Getting started](#getting-started) · [How it is built](#how-it-is-built) · [Limitations](#limitations)
+
+</div>
 
 ---
 
-## Problem & Solution
+## Overview
 
-- **The Problem:** CPU scheduling and virtual memory page replacement are usually solved manually on paper one algorithm at a time. Manual calculations are error-prone, algorithms are rarely compared side by side on identical workloads, and behaviors like CPU idle gaps, convoy effects, thrashing, and Belady's anomaly stay abstract.
-- **The Solution:** A single Streamlit simulator backed by a pure-Python `core/` engine (`core/` has zero UI dependencies) and a presentation layer (`ui/` + `app.py`). Changing any process row, time quantum, page reference string, or frame count immediately recomputes all algorithms and updates every chart, table, and conclusion.
+An operating system continuously decides which ready process gets the CPU next and which virtual memory page stays in physical frames, and those choices directly control waiting times and page-fault overhead. This project makes both decisions visible. You edit a workload of processes or a page reference string, inspect every scheduling Gantt timeline and frame-replacement step, and compare all algorithms side by side on the exact same input.
 
----
-
-## Key Features
-
-### 1. CPU Scheduling Simulator
-- **Editable Process Table:** Add, edit, or remove rows (`PID`, `Arrival`, `Burst`, `Priority`) using `st.data_editor`.
-- **Four Scheduling Algorithms:**
-  - **FCFS** (First-Come, First-Served)
-  - **SJF** (Shortest Job First — non-preemptive)
-  - **Priority** (non-preemptive; **lower number = higher priority**)
-  - **Round Robin** (configurable integer time quantum `>= 1`)
-- **Interactive Plotly Gantt Charts:** Consistent color per `PID` and explicit grey `IDLE` segments whenever the CPU waits for the next arrival.
-- **Per-Process & Aggregate Metrics:** `Completion`, `Turnaround`, `Waiting`, and `Response` times for each process, plus `Avg Waiting`, `Avg Turnaround`, `Avg Response`, `CPU Utilization (%)`, and `Throughput`.
-- **Side-by-Side Comparison:** Comparison table highlighting the best-performing algorithm for each metric, paired with a grouped Plotly bar chart.
-
-### 2. Virtual Memory Page Replacement Simulator
-- **Flexible Reference Input:** Accepts space- or comma-separated non-negative integer page numbers and frame counts (`1–20`).
-- **Three Replacement Policies:** **FIFO**, **LRU**, and **Optimal (MIN)**.
-- **Color-Coded Step-by-Step Frame Tables:** Each memory access displays frame slots, `HIT` (green) or `FAULT` (red), and the evicted page (if any).
-- **Totals & Comparison Chart:** Page faults, page hits, hit ratio, fault ratio, comparison summary table, and grouped Faults vs. Hits bar chart.
-
-### 3. Thrashing & Belady's Anomaly Lab
-- **Frame Sweep (`1..N`):** Sweeps frame counts from `1` to `N` (`2–12`) and plots Page Faults vs. Number of Frames for FIFO, LRU, and Optimal.
-- **Automatic Belady's Anomaly Detector:** Inspects adjacent frame counts and flags any case where increasing frames increases page faults (e.g., FIFO jumping from `9` faults at `3` frames to `10` faults at `4` frames), with a one-click **Load Belady Example** button.
-
-### 4. Combined Report, Sample Loaders & Export
-- **Auto-Generated Conclusions:** Dynamically computes one-line CPU and Memory conclusions from the live simulation results (never hardcoded).
-- **Preset Sample Scenarios:** Sidebar buttons powered by `data/sample_inputs.json`.
-- **CSV Export:** Downloadable `scheduling_results.csv` and `paging_results.csv`.
-
----
-
-## Architecture & Folder Structure
-
-The codebase enforces strict separation of concerns:
-
-```text
-User Inputs (ui/inputs.py)
-        │
-        ▼
-Validation & Parsing (core/validators.py ──► raises ValidationError)
-        │
-        ▼
-Pure-Python Engines (core/scheduling.py, core/paging.py, core/analysis.py)
-        │
-        ▼
-Metrics & Conclusions (core/metrics.py ──► models in core/models.py)
-        │
-        ▼
-Presentation Layer (ui/charts.py, ui/tables.py, app.py)
-```
-
-- **`core/`** contains pure Python + `dataclasses` only—no `streamlit`, `plotly`, or `pandas` imports (verified by automated tests).
-- **`ui/` and `app.py`** contain zero algorithm logic; they validate via `core/`, render charts/tables, and catch `ValidationError` to show friendly `st.error(...)` messages.
-
-```text
-.
-├── app.py                     # Streamlit entry point & 4-tab layout wiring
-├── requirements.txt           # streamlit, pandas, plotly, pytest
-├── pyproject.toml             # pytest configuration (pythonpath = ["."])
-├── .gitignore
-├── core/                      # Pure-Python simulation & validation layer
-│   ├── __init__.py
-│   ├── models.py              # Process, GanttSegment, ProcessMetrics, SchedulingResult,
-│   │                          # PageStep, PagingResult, BeladyAnomaly, FrameSweepResult
-│   ├── validators.py          # ValidationError, validate_processes, validate_quantum,
-│   │                          # validate_frames, parse_reference_string
-│   ├── scheduling.py          # run_fcfs, run_sjf, run_priority, run_round_robin, run_all_schedulers
-│   ├── paging.py              # run_fifo, run_lru, run_optimal, run_all_paging
-│   ├── metrics.py             # Averages, utilization, throughput, comparisons, conclusions
-│   └── analysis.py            # sweep_frames, detect_belady_anomalies
-├── ui/                        # Streamlit presentation layer
-│   ├── __init__.py
-│   ├── inputs.py              # Sidebar sample buttons, process editor, quantum/frame inputs
-│   ├── charts.py              # Plotly Gantt, comparison bars, and thrashing curve
-│   └── tables.py              # Styled comparison & HIT/FAULT tables, CSV exporters
-├── tests/                     # Automated pytest suite (41 tests)
-│   ├── test_scheduling.py     # Golden CPU results + single process, IDLE gaps, quantum edge cases
-│   ├── test_paging.py         # Golden paging counts, Belady's anomaly, random property tests
-│   ├── test_metrics.py        # Metrics, dynamic conclusions, <1s benchmark, AppTest UI checks
-│   └── test_validators.py     # Normal, boundary, and invalid input validation tests
-├── data/
-│   └── sample_inputs.json     # Preloaded CPU scheduling and virtual memory demo scenarios
-└── docs/
-    ├── algorithms.md          # Pseudocode and tie-breaking rules for every algorithm
-    ├── test_cases.md          # Normal / boundary / invalid test matrix
-    └── screenshots/           # Directory reserved for UI screenshots
-```
-
----
-
-## Tech Stack
-
-| Component | Purpose |
-|---|---|
-| **Python 3.10+** | Core simulation logic, dataclasses, type hints (tested on Python 3.13) |
-| **Streamlit** | Multi-tab interactive web UI, `st.data_editor`, callbacks, CSV downloads |
-| **pandas** | Tabular formatting, row/column styling (`HIT`/`FAULT`, best-metric highlights), CSV export |
-| **Plotly** | Interactive Gantt timelines, grouped comparison bar charts, thrashing line charts |
-| **pytest** | Unit, golden, property-based, performance, and Streamlit `AppTest` verification |
-
----
-
-## Installation & Quick Start
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/parthgoyal07/OS_CAPSTONE_PROJECT.git
-cd OS_CAPSTONE_PROJECT
-
-# 2. Create and activate a virtual environment
-python -m venv .venv
-
-# Windows (PowerShell):
-.\.venv\Scripts\Activate.ps1
-
-# macOS / Linux:
-# source .venv/bin/activate
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Launch the Streamlit application
-streamlit run app.py
-```
-
-Open the local URL printed by Streamlit (typically `http://localhost:8501`).
-
----
-
-## User Guide (4 Interactive Tabs)
-
-| Tab | What You Can Do |
-|---|---|
-| **CPU Scheduling** | Edit the process table (`PID`, `Arrival`, `Burst`, `Priority`), adjust the Round Robin time quantum, inspect all 4 Gantt charts (with `IDLE` gaps), review per-process metrics, and compare algorithms in the highlighted table & bar chart. |
-| **Page Replacement** | Enter a space/comma-separated page reference string and frame count, inspect color-coded `HIT` (green) / `FAULT` (red) frame tables for FIFO, LRU, and Optimal, and compare fault/hit counts. |
-| **Thrashing & Belady** | Adjust max frames (`1..N`), view the faults-vs-frames curve for all 3 algorithms, click **Load Belady Example**, and observe the Belady's anomaly warning callout. |
-| **Combined Report** | View auto-generated CPU and Memory conclusions side by side, inspect summary tables, and download `scheduling_results.csv` and `paging_results.csv`. |
-
----
-
-## Algorithms, Formulas & Tie-Breaking Rules
-
-### CPU Scheduling Formulas (Integer Time Units)
-- **Turnaround Time (`TAT`):** `Completion - Arrival`
-- **Waiting Time (`WT`):** `TAT - Burst`
-- **Response Time (`RT`):** `First CPU Start - Arrival`
-- **CPU Utilization (`%`):** `(Busy Time / Total Elapsed Time) * 100`
-- **Throughput:** `Number of Processes / Total Elapsed Time`
-
-### Tie-Breaking Conventions
-- **FCFS:** Ordered by `arrival` ascending, ties broken by table entry order.
-- **SJF (Non-Preemptive):** Among arrived processes (`arrival <= time`), pick smallest `burst`; ties broken by earlier `arrival`, then lexicographical `PID`.
-- **Priority (Non-Preemptive):** Lower priority number = higher priority; ties broken by earlier `arrival`, then lexicographical `PID`.
-- **Round Robin:** When a new process arrives at the exact instant a quantum expires, the **newly arrived process is enqueued before the pre-empted process is re-queued**.
-- **Idle CPU:** When no arrived process is ready, CPU advances to the next arrival and records an `IDLE` segment.
-
-### Page Replacement Rules
-- All frames start empty (`None`). Placing a page in an empty frame counts as a **FAULT** with `evicted = None`.
-- **FIFO:** Evicts the page loaded earliest.
-- **LRU:** Evicts the page whose last reference step is oldest.
-- **Optimal:** Evicts the page whose next future reference is farthest away; if multiple resident pages are never referenced again, **evicts the one loaded earliest**.
-
-Full pseudocode is documented in [docs/algorithms.md](docs/algorithms.md).
-
----
-
-## Golden Examples (Verified Outputs)
-
-### CPU Scheduling Golden Input (`Quantum = 2`)
-
-| PID | Arrival | Burst | Priority |
-|---|---|---|---|
-| `P1` | 0 | 5 | 3 |
-| `P2` | 1 | 3 | 2 |
-| `P3` | 2 | 8 | 1 |
-| `P4` | 3 | 6 | 4 |
-
-| Algorithm | Execution Order | Avg WT | Avg TAT | Avg RT |
-|---|---|---|---|---|
-| **FCFS** | `P1(0–5), P2(5–8), P3(8–16), P4(16–22)` | **5.75** | **11.25** | **5.75** |
-| **SJF** | `P1(0–5), P2(5–8), P4(8–14), P3(14–22)` | **5.25** | **10.75** | **5.25** |
-| **Priority** | `P1(0–5), P3(5–13), P2(13–16), P4(16–22)` | **7.00** | **12.50** | **7.00** |
-| **Round Robin (q=2)** | `P1, P2, P3, P1, P4, P2, P3, P1, P4, P3, P4, P3` (`P1=14, P2=11, P3=22, P4=20`) | **9.75** | **15.25** | **2.00** |
-
-### Page Replacement Golden Input (`7 0 1 2 0 3 0 4 2 3`, `frames = 3`)
-
-| Algorithm | Page Faults | Page Hits | Hit Ratio |
-|---|---|---|---|
-| **FIFO** | **9** | 1 | 10.0% |
-| **LRU** | **8** | 2 | 20.0% |
-| **Optimal** | **6** | 4 | 40.0% |
-
-### Belady's Anomaly Golden Input (`1 2 3 4 1 2 5 1 2 3 4 5`)
-
-| Frames | FIFO Faults | LRU Faults | Optimal Faults |
-|---|---|---|---|
-| **3** | **9** | 10 | 7 |
-| **4** | **10** (Anomaly!) | 8 | 6 |
-
-FIFO faults strictly increase (`9 -> 10`) when moving from 3 to 4 frames; the app automatically flags this anomaly, while LRU and Optimal remain monotonic.
-
----
-
-## Input Validation & Error Handling
-
-`core/validators.py` defines a custom `ValidationError` caught cleanly in `app.py` (`st.error(...)`) so invalid inputs never produce a Python stack trace. Rejected inputs include:
-- Empty process table
-- Empty or whitespace-only `PID`, or reserved `PID` (`"IDLE"`)
-- Duplicate `PID`s
-- Negative arrival time (`< 0`) or non-positive burst time (`<= 0`)
-- Non-integer `Arrival`, `Burst`, `Priority`, `Quantum`, `Frames`, or page tokens (including floats, strings, booleans, `None`/`NaN`)
-- Round Robin quantum `< 1` or frame count `< 1`
-- Empty page reference string or negative page numbers (`< 0`)
-
----
-
-## Sample Scenarios & CSV Export
-
-Preset scenarios in [data/sample_inputs.json](data/sample_inputs.json) can be loaded from the sidebar:
-- **CPU Scheduling:** `Golden Test Case (Default)`, `CPU Idle Gaps Demo`, `Convoy Effect (FCFS vs SJF)`
-- **Virtual Memory:** `Golden Test Case (Default)`, `Belady's Anomaly Classic`, `Thrashing / Working Set Demo`
-
-The **Combined Report** tab exports:
-- `scheduling_results.csv` — per-process metrics (`Algorithm`, `PID`, `Arrival`, `Burst`, `Priority`, `Completion`, `Turnaround`, `Waiting`, `Response`) across all 4 schedulers.
-- `paging_results.csv` — step-by-step traces (`Algorithm`, `Step`, `Page`, `Frame 1..N`, `Status`, `Evicted`) across all 3 page replacement policies.
-
----
-
-## Testing & Quality Checks
-
-Run the full automated test suite:
-
-```bash
-pytest -v
-```
-
-What is verified across the **41 automated tests** (details in [docs/test_cases.md](docs/test_cases.md)):
-- **Golden verification:** Exact matches for FCFS, SJF, Priority, Round Robin (`q=2`), FIFO/LRU/Optimal, and Belady's anomaly.
-- **Boundary & edge cases:** Single process (`WT = 0`), CPU `IDLE` gaps before first arrival and between processes, `quantum >= max_burst` matching FCFS, `quantum = 1`, `frames = 1`, and `frames >= distinct pages`.
-- **Property tests:** Random reference strings asserting `Optimal <= LRU` and `Optimal <= FIFO`.
-- **Validation tests:** Comprehensive invalid-input parameterization raising `ValidationError`.
-- **Performance & architecture:** Verified `< 1.0s` execution for 50 processes + 200 page references + frame sweep `1..6`, and zero UI library imports inside `core/`.
-- **UI integration (`AppTest`):** Verified default golden metrics render cleanly, **Load Belady Example** triggers the Belady warning, and invalid reference input (`"7 a 2"`) surfaces a friendly error without exceptions.
+The simulator pairs a pure-Python engine (`core/`) with a four-tab Streamlit and Plotly interface (`ui/`, `app.py`). A dedicated Thrashing & Belady lab sweeps frame counts from `1..N` to expose FIFO's Belady anomaly live, while a Combined Report tab generates dynamic conclusions and exports CSV tables.
 
 ---
 
 ## Screenshots
 
-Placeholder section for screenshots captured from `streamlit run app.py` under `docs/screenshots/`:
+<div align="center">
+  <img src="docs/screenshots/01_cpu_scheduling.png" alt="CPU Scheduling Tab" width="820" />
+  <br />
+  <sub><em>CPU Scheduling: editable process table, Round Robin quantum, Gantt chart with IDLE gap support, and per-algorithm metrics.</em></sub>
+</div>
 
-- `docs/screenshots/01_cpu_scheduling.png` — CPU Scheduling Gantt charts & per-process metrics
-- `docs/screenshots/02_cpu_comparison.png` — Side-by-side scheduler comparison table & bar chart
-- `docs/screenshots/03_page_replacement.png` — FIFO / LRU / Optimal color-coded frame tables
-- `docs/screenshots/04_thrashing_belady.png` — Faults vs. frames sweep & Belady's anomaly alert
-- `docs/screenshots/05_combined_report.png` — Combined CPU + Memory report & CSV export
-- `docs/screenshots/06_validation_error.png` — Friendly validation error handling
+<br />
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/02_cpu_comparison.png" alt="Side-by-Side CPU Comparison" />
+      <br />
+      <sub><em>Side-by-side comparison: best algorithm highlighted per metric with a grouped bar chart.</em></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/03_page_replacement.png" alt="Page Replacement Frame Tables" />
+      <br />
+      <sub><em>Page Replacement: FIFO, LRU, and Optimal step tables with green HIT and red FAULT rows.</em></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/04_thrashing_belady.png" alt="Thrashing and Belady's Anomaly" />
+      <br />
+      <sub><em>Thrashing &amp; Belady: faults-vs-frames curve flagging FIFO rising from 9 to 10 faults at 4 frames.</em></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/05_combined_report.png" alt="Combined Report and CSV Export" />
+      <br />
+      <sub><em>Combined Report: auto-generated CPU &amp; Memory conclusions with CSV download buttons.</em></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Known Limitations & Viva Extensions
+## What it shows
 
-### Out of Scope / Limitations
-- **Non-preemptive SJF and Priority only:** Preemptive SRTF and preemptive Priority are not included in the base build.
-- **No multilevel queues:** Multilevel queue / feedback queue schedulers are excluded.
-- **Simulation only:** Models logical integer time units and page reference sequences rather than OS kernel hardware interrupts or physical RAM.
-- **Single-session state:** No database persistence or multi-user saved sessions.
+| Area | What you see |
+|---|---|
+| **Process table** | Editable `PID`, `Arrival`, `Burst`, and `Priority` table (`st.data_editor`) with add, edit, and delete support. |
+| **Gantt charts** | Horizontal Plotly timelines for FCFS, SJF, Priority, and Round Robin with consistent per-PID colors and grey `IDLE` gaps. |
+| **Scheduler metrics** | Per-process completion, turnaround, waiting, and response times, averages, CPU utilization %, throughput, and highlighted winners. |
+| **Page replacement** | Step-by-step frame slots for FIFO, LRU, and Optimal with green `HIT` / red `FAULT` rows, evicted pages, and hit/fault ratios. |
+| **Thrashing & Belady** | Frame sweep (`1..N`) plotted as faults vs. frames, plus an automatic warning whenever FIFO faults increase with more frames. |
+| **Combined report** | CPU and Memory summary tables side by side, dynamic one-line conclusions, and `scheduling_results.csv` / `paging_results.csv` exports. |
 
-### Common Live Modification Ideas (Viva Prep)
-- Add **SRTF** (preemptive SJF) as a new function in `core/scheduling.py`.
-- Add a toggle in `run_priority` for higher-number = higher-priority.
-- Add **Second-Chance (Clock)** or **MRU** page replacement in `core/paging.py`.
-- Add context-switch overhead to `run_round_robin`.
+---
+
+## Algorithms
+
+| Algorithm | Behaviour | Options / Tie-Breaking |
+|---|---|---|
+| **FCFS** | First come, first served. Non-preemptive. | Tie broken by table entry order |
+| **SJF** | Shortest job first. Non-preemptive. | Tie broken by arrival time, then PID |
+| **Priority** | Highest priority runs first (lower number = higher priority). Non-preemptive. | Tie broken by arrival time, then PID |
+| **Round Robin** | Each process runs for up to one time quantum, then re-queues. | Configurable quantum (`>= 1`); arrivals at slice end enqueue first |
+| **FIFO** | Evicts the page loaded into memory earliest. | Configurable frames (`1–20`); can show Belady's anomaly |
+| **LRU** | Evicts the page whose most recent reference is oldest. | Configurable frames (`1–20`) |
+| **Optimal** | Evicts the page referenced farthest in the future. | If multiple are never reused, evicts earliest loaded |
+
+The simulation engine is a pure Python package with no UI dependencies, so every result and tie-breaking rule can be verified directly with the unit tests in `tests/` and pseudocode in [`docs/algorithms.md`](docs/algorithms.md).
+
+---
+
+## Getting started
+
+Requires **Python 3.10** or newer.
+
+```bash
+git clone https://github.com/parthgoyal07/OS_CAPSTONE_PROJECT.git
+cd OS_CAPSTONE_PROJECT
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1      # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py              # http://localhost:8501
+```
+
+| Command | Purpose |
+|---|---|
+| `streamlit run app.py` | Launch the interactive 4-tab simulator at `http://localhost:8501` |
+| `pytest -v` | Run the full pytest suite (41 unit, golden, validation, and UI tests) |
+
+Preset workloads in `data/sample_inputs.json` can be loaded in one click from the sidebar, including the golden CPU/paging scenarios, idle-gap demo, convoy-effect demo, and Belady's anomaly classic (`1 2 3 4 1 2 5 1 2 3 4 5`). Invalid inputs raise `ValidationError` and render friendly `st.error` banners instead of stack traces.
+
+---
+
+## How it is built
+
+| Layer | Path | Role |
+|---|---|---|
+| **Models** | `core/models.py` | Frozen dataclasses for processes, Gantt segments, paging steps, and sweeps. |
+| **Validators** | `core/validators.py` | Strict integer parsing and `ValidationError` checks for all inputs. |
+| **Scheduling** | `core/scheduling.py` | FCFS, SJF, Priority, and Round Robin schedulers with explicit `IDLE` segments. |
+| **Paging** | `core/paging.py` | FIFO, LRU, and Optimal page replacement engines with full step traces. |
+| **Metrics** | `core/metrics.py` | Averages, CPU utilization, throughput, comparisons, and dynamic conclusions. |
+| **Analysis** | `core/analysis.py` | Frame sweep (`1..N`) and Belady's anomaly detection. |
+| **UI** | `ui/`, `app.py` | Sidebar sample loaders, `st.data_editor`, Plotly charts, styled tables, and CSV export. |
+
+`core/` uses standard-library Python and dataclasses only—no `streamlit`, `plotly`, or `pandas` imports—enforced by an automated test in `tests/test_metrics.py`. Detailed algorithm pseudocode and the full 26-scenario test matrix live in [`docs/algorithms.md`](docs/algorithms.md) and [`docs/test_cases.md`](docs/test_cases.md).
+
+```text
+OS_CAPSTONE_PROJECT/
+├── app.py                   # Streamlit entry point and 4-tab layout
+├── core/
+│   ├── models.py            # Simulation dataclasses
+│   ├── validators.py        # Input validation and ValidationError
+│   ├── scheduling.py        # FCFS, SJF, Priority, Round Robin
+│   ├── paging.py            # FIFO, LRU, Optimal
+│   ├── metrics.py           # Averages, comparisons, dynamic conclusions
+│   └── analysis.py          # Frame sweep and Belady's anomaly detector
+├── ui/
+│   ├── inputs.py            # Sidebar presets, process editor, quantum/frame inputs
+│   ├── charts.py            # Plotly Gantt, comparison bars, thrashing curve
+│   └── tables.py            # Styled tables, HIT/FAULT coloring, CSV export
+├── tests/
+│   ├── test_scheduling.py   # Golden CPU values and edge cases
+│   ├── test_paging.py       # Golden paging counts, Belady, property tests
+│   ├── test_metrics.py      # Metrics, <1s benchmark, architecture & AppTest checks
+│   └── test_validators.py   # Valid, boundary, and invalid input cases
+├── data/
+│   └── sample_inputs.json   # Preset scheduling and paging demo scenarios
+├── docs/
+│   ├── screenshots/         # README banner and app screenshots
+│   ├── algorithms.md        # Pseudocode and tie-breaking specifications
+│   └── test_cases.md        # Test case matrix and outcomes
+├── pyproject.toml           # pytest configuration
+└── requirements.txt         # streamlit, pandas, plotly, pytest
+```
+
+---
+
+## Limitations
+
+- Processes model integer CPU bursts only, with no I/O waits, context-switch overhead, or preemptive SJF (SRTF) / preemptive Priority.
+- Multilevel queue and multilevel feedback queue schedulers are not included.
+- Virtual memory simulation operates on integer page reference sequences rather than OS kernel page tables or physical RAM.
+- State lives in the current browser session only; use the Combined Report CSV buttons to export results.
+
+---
+
+<p align="center">
+  Built by <strong>Parth Goyal</strong>
+</p>
